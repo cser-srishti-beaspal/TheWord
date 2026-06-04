@@ -1,0 +1,62 @@
+name: Build Pipeline
+
+on:
+  push:
+    branches:
+      - '**'
+
+jobs:
+  check-secret-word:
+    name: Check for SECRET in set.txt
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for SECRET word in set.txt
+        run: |
+          if [ ! -f "set.txt" ]; then
+            echo "::error::set.txt file not found!"
+            exit 1
+          fi
+
+          if grep -qw "SECRET" set.txt; then
+            echo "::error::The word 'SECRET' was found in set.txt. Build is not allowed!"
+            exit 1
+          fi
+
+          echo "✅ No SECRET word found in set.txt. Proceeding to build..."
+
+  build:
+    name: Generate Build
+    runs-on: ubuntu-latest
+    needs: check-secret-word  # Only runs if the check job passes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js (optional – remove if not needed)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          if [ -f "package.json" ]; then
+            npm ci
+          else
+            echo "No package.json found, skipping dependency install."
+          fi
+
+      - name: Run Build
+        run: |
+          if [ -f "package.json" ] && grep -q '"build"' package.json; then
+            npm run build
+          else
+            echo "No build script found. Add your custom build commands here."
+          fi
+
+      - name: Build Success
+        run: echo "🎉 Build completed successfully!"
